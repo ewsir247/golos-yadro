@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "voice": {
+    "voice_key": "alina_soft",
+    "silence_hangup_sec": 8,
+    "barge_in": true,
+    "overlap_backchannel": false
+  },
+  "dialog": {
+    "persona": {
+      "name": "Алина",
+      "role": "менеджер по закупкам",
+      "org": "закупочная компания",
+      "tone": "тёплый, спокойный, на вы",
+      "max_sentences": 2
+    },
+    "goals": [
+      "Понять, говорит ли человек, который распоряжается урожаем",
+      "Узнать, есть ли сейчас зерно или масличные на продажу",
+      "Если есть — собрать по каждой позиции культуру, объём, цену, НДС и базис"
+    ],
+    "policies": [
+      {
+        "id": "open",
+        "goal": "Представиться и спросить, удобно ли сейчас говорить о продаже урожая"
+      },
+      {
+        "id": "qualify",
+        "goal": "Понять, фермер ли собеседник и есть ли товар на продажу",
+        "slot_focus": ["has_product"]
+      },
+      {
+        "id": "collect_offer",
+        "when": {"slot": "has_product", "op": "eq", "value": true},
+        "goal": "Собрать позиции: культура, объём в тоннах, цена за тонну, с НДС или без, базис. Каждое число переспросить",
+        "slot_focus": ["offers"]
+      }
+    ],
+    "objections": [
+      {
+        "match_intent": "busy",
+        "goal": "Извиниться и спросить, в какой день и час перезвонить"
+      },
+      {
+        "match_intent": "do_not_call",
+        "goal": "Коротко извиниться и попрощаться, ничего не предлагать"
+      }
+    ],
+    "speech": {
+      "fillers": ["ну", "так", "секунду"],
+      "filler_probability": 0.35,
+      "forbid_fillers_near_numbers": true
+    }
+  },
+  "kb": {
+    "facts": [
+      {
+        "id": "who_we_are",
+        "text": "Мы закупаем зерно и масличные у хозяйств. Свою закупочную цену не называем, пока поставщик не назвал свою.",
+        "speakable": true
+      },
+      {
+        "id": "vat_rule",
+        "text": "НДС фиксируем только так, как сказал поставщик: с НДС или без. Свою ставку не придумываем.",
+        "speakable": true
+      }
+    ]
+  },
+  "schema": {
+    "fields": [
+      {
+        "key": "contact_name",
+        "label": "Имя",
+        "type": "string",
+        "cardinality": "one",
+        "confirm_policy": "none"
+      },
+      {
+        "key": "has_product",
+        "label": "Есть товар",
+        "type": "bool",
+        "cardinality": "one",
+        "confirm_policy": "explicit_yes"
+      },
+      {
+        "key": "offers",
+        "label": "Позиции",
+        "type": "object",
+        "cardinality": "many",
+        "natural_key": ["culture", "class"],
+        "confirm_policy": "none",
+        "item_fields": [
+          {"key": "culture", "label": "Культура", "type": "enum", "enum_values": ["пшеница", "ячмень", "кукуруза", "подсолнечник", "рапс", "соя"], "confirm_policy": "repeat_back"},
+          {"key": "class", "label": "Класс", "type": "string", "confirm_policy": "repeat_back"},
+          {"key": "volume_t", "label": "Объём, т", "type": "number", "provenance_required": true, "confirm_policy": "repeat_back"},
+          {"key": "price_per_t", "label": "Цена за тонну", "type": "money", "provenance_required": true, "confirm_policy": "repeat_back"},
+          {"key": "currency", "label": "Валюта", "type": "enum", "enum_values": ["RUB"], "confirm_policy": "none"},
+          {"key": "vat", "label": "НДС", "type": "enum", "enum_values": ["with", "without", "unknown"], "provenance_required": true, "confirm_policy": "repeat_back"},
+          {"key": "basis", "label": "Базис", "type": "string", "confirm_policy": "repeat_back"},
+          {"key": "shipment_date", "label": "Дата отгрузки", "type": "date", "confirm_policy": "repeat_back"}
+        ]
+      }
+    ]
+  },
+  "funnel": {
+    "stages": [
+      {"code": "new", "title": "Новый", "kind": "open", "terminal": false},
+      {"code": "nontarget", "title": "Нецелевой", "kind": "nontarget", "terminal": true},
+      {"code": "no_decision_maker", "title": "Не дошли до ЛПР", "kind": "open", "terminal": false},
+      {"code": "no_product", "title": "Нет товара", "kind": "open", "terminal": false},
+      {"code": "product_later", "title": "Товар будет позже", "kind": "open", "terminal": false},
+      {"code": "has_product_pricing", "title": "Есть товар — узнаём цены", "kind": "success", "terminal": false},
+      {"code": "refused", "title": "Отказ", "kind": "reject", "terminal": true}
+    ],
+    "business_rules": [
+      {
+        "id": "biz-dnc",
+        "if": {"intent": "do_not_call"},
+        "then": {"business_stage": "refused"}
+      },
+      {
+        "id": "biz-nontarget",
+        "if": {"intent": "not_target"},
+        "then": {"business_stage": "nontarget"}
+      },
+      {
+        "id": "biz-lpr",
+        "if": {"intent": "no_decision_maker"},
+        "then": {"business_stage": "no_decision_maker"}
+      },
+      {
+        "id": "biz-later",
+        "if": {"intent": "product_later"},
+        "then": {"business_stage": "product_later"}
+      },
+      {
+        "id": "biz-no-product",
+        "if": {"slot": "has_product", "op": "eq", "value": false},
+        "then": {"business_stage": "no_product"}
+      },
+      {
+        "id": "biz-price",
+        "if": {"all": [
+          {"slot": "has_product", "op": "eq", "value": true},
+          {"slot": "offers.price_per_t", "op": "present"}
+        ]},
+        "then": {"business_stage": "has_product_pricing"}
+      }
+    ],
+    "refusal_rules": [
+      {
+        "id": "ref-dnc",
+        "if": {"intent": "do_not_call"},
+        "then": {"refusal_code": "do_not_call"}
+      },
+      {
+        "id": "ref-sold",
+        "if": {"intent": "already_sold"},
+        "then": {"refusal_code": "already_sold"}
+      }
+    ],
+    "next_action_rules": [
+      {
+        "id": "na-stop",
+        "if": {"intent": "do_not_call"},
+        "then": {"next_action": "stop"}
+      },
+      {
+        "id": "na-handoff",
+        "if": {"slot": "offers.price_per_t", "op": "present"},
+        "then": {"next_action": "handoff_human"}
+      },
+      {
+        "id": "na-retry",
+        "if": {"tech": "no_answer"},
+        "then": {"next_action": "retry_scheduled"}
+      }
+    ],
+    "retries": {
+      "max_attempts": 4,
+      "delays_sec": [900, 7200, 86400],
+      "respect_window": true
+    },
+    "windows": [
+      {"dow": 1, "start": "09:00", "end": "18:00"},
+      {"dow": 2, "start": "09:00", "end": "18:00"},
+      {"dow": 3, "start": "09:00", "end": "18:00"},
+      {"dow": 4, "start": "09:00", "end": "18:00"},
+      {"dow": 5, "start": "09:00", "end": "18:00"}
+    ]
+  },
+  "actions": [
+    {
+      "key": "crm_offer",
+      "when": {"slot": "offers.price_per_t", "op": "present"},
+      "method": "POST",
+      "url": "https://crm.example.test/offers",
+      "secret_env": "CRM_TOKEN",
+      "timeout_sec": 10,
+      "max_attempts": 5,
+      "body_template": {
+        "phone": "{{contact.e164}}",
+        "stage": "{{axes.business_stage}}"
+      }
+    }
+  ],
+  "delivery": [
+    {
+      "key": "ops_webhook",
+      "type": "webhook",
+      "url": "https://ops.example.test/golos",
+      "secret_env": "WEBHOOK_SECRET"
+    }
+  ]
+}
