@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://golos-yadro.local/schemas/campaign.v1.schema.json",
+  "title": "Конфигурация кампании Голос-Ядро v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "voice", "dialog", "kb", "schema", "funnel", "actions", "delivery"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "voice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["voice_key", "silence_hangup_sec", "barge_in"],
+      "properties": {
+        "voice_key": {"type": "string", "minLength": 1},
+        "silence_hangup_sec": {"enum": [7, 8, 9, 10]},
+        "barge_in": {"type": "boolean"},
+        "overlap_backchannel": {"type": "boolean"}
+      }
+    },
+    "dialog": {"type": "object"},
+    "kb": {"type": "object"},
+    "schema": {"type": "object"},
+    "funnel": {
+      "type": "object",
+      "required": ["stages", "business_rules", "refusal_rules", "next_action_rules"],
+      "properties": {
+        "stages": {"type": "array", "minItems": 1},
+        "business_rules": {"type": "array"},
+        "refusal_rules": {"type": "array"},
+        "next_action_rules": {"type": "array"},
+        "retries": {"type": "object"},
+        "windows": {"type": "array"}
+      }
+    },
+    "actions": {"type": "array"},
+    "delivery": {"type": "array"}
+  }
+}

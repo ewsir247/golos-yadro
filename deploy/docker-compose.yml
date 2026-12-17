@@ -1,0 +1,59 @@
+# Запуск из коробки, без обязательного .env:
+#   cd deploy && docker compose up --build
+# Секреты провайдеров — в окружении или в deploy/.env (см. .env.example).
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-golos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-golos}
+      POSTGRES_DB: ${POSTGRES_DB:-golos}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-golos} -d ${POSTGRES_DB:-golos}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ../backend
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-golos}:${POSTGRES_PASSWORD:-golos}@postgres:5432/${POSTGRES_DB:-golos}
+      REDIS_URL: redis://redis:6379/0
+      MIGRATION_SQL: /sql/001_init.sql
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-change-me}
+      TELEPHONY_PROVIDER: ${TELEPHONY_PROVIDER:-webrtc}
+      STT_PROVIDER: ${STT_PROVIDER:-deepgram}
+      TTS_PROVIDER: ${TTS_PROVIDER:-elevenlabs}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4.1-mini}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../sql:/sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:
