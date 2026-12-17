@@ -8,7 +8,7 @@
 ## Стек
 
 | Слой | Технология |
-|---|
+|---|---|
 | Веб | Next.js, App Router, TypeScript |
 | API и воркеры | FastAPI, Python 3.11+ |
 | Данные | PostgreSQL 16, JSONB |
